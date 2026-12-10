@@ -1,4 +1,4 @@
-use std::{env, io, path::PathBuf};
+use std::{env, io};
 
 pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     let mut args = env::args().skip(1);
@@ -9,7 +9,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             }
             let app_id = env::var("REALTIME_ISSUE_APP_NAME")
                 .map_err(|_| io::Error::other("set REALTIME_ISSUE_APP_NAME to the app slug"))?;
-            let credential = crate::modules::credentials::issue(&app_id, PathBuf::from("keys"))?;
+            let credential = crate::modules::credentials::CredentialStore::new("keys").issue(&app_id)?;
             println!("{credential}");
             Ok(())
         }

@@ -63,6 +63,12 @@ export function SocketIoGuide() {
         This release accepts WebSocket transport. HTTP polling support is documented separately
         in the planned <Link href="/docs/http-polling-fallback">HTTP polling fallback guide</Link>.
       </p>
+
+      <h2>Receive published events</h2>
+      <p>
+        Once connected, this socket can receive events published by your backend. Follow the
+        <Link href="/docs/json-event-publishing"> JSON event publishing guide</Link> to send a test event and see it arrive in Postman.
+      </p>
     </article>
   );
 }

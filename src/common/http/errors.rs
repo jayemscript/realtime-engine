@@ -4,6 +4,7 @@ use axum::{
     response::{IntoResponse, Response},
 };
 
-pub(super) fn api_error(status: StatusCode, error: &'static str) -> Response {
+pub(crate) fn api_error(status: StatusCode, error: &'static str) -> Response {
     (status, Json(serde_json::json!({ "error": error }))).into_response()
 }
+

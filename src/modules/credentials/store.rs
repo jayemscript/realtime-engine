@@ -11,10 +11,33 @@ use std::{
 use subtle::ConstantTimeEq;
 use tempfile::NamedTempFile;
 
+#[derive(Clone)]
+pub(crate) struct CredentialStore {
+    key_directory: PathBuf,
+}
+
+impl CredentialStore {
+    pub(crate) fn new(key_directory: impl Into<PathBuf>) -> Self {
+        Self { key_directory: key_directory.into() }
+    }
+
+    pub(crate) fn issue(&self, app_id: &str) -> Result<String, Box<dyn std::error::Error>> {
+        issue(app_id, self.key_directory.clone())
+    }
+
+    pub(crate) fn verify_id(&self, app_id: &str, credential: &str) -> Result<Option<String>, ()> {
+        verify_id(app_id, credential, &self.key_directory)
+    }
+
+    pub(crate) fn current_id(&self, app_id: &str) -> Result<Option<String>, ()> {
+        current_credential_id(app_id, &self.key_directory)
+    }
+}
+
 const PEM_BEGIN: &str = "-----BEGIN REALTIME APP CREDENTIAL-----";
 const PEM_END: &str = "-----END REALTIME APP CREDENTIAL-----";
 
-pub fn valid_app_id(app_id: &str) -> bool {
+pub(crate) fn valid_app_id(app_id: &str) -> bool {
     if app_id.is_empty() || app_id.len() > 64 || !app_id.is_ascii() {
         return false;
     }

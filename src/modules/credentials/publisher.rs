@@ -1,4 +1,4 @@
-use super::{errors::api_error, state::AppState};
+use crate::{app::state::AppState, common::http::errors::api_error};
 use axum::{
     extract::FromRequestParts,
     http::{StatusCode, request::Parts},
@@ -6,7 +6,7 @@ use axum::{
 };
 
 #[derive(Debug, Clone)]
-pub(super) struct Publisher {
+pub(crate) struct Publisher {
     pub app_id: String,
     pub credential_id: String,
 }
@@ -40,9 +40,9 @@ impl FromRequestParts<AppState> for Publisher {
         let app_id = app_id.to_owned();
         let lookup_app_id = app_id.clone();
         let credential = credential.to_owned();
-        let key_directory = state.key_directory.clone();
+        let credentials = state.credentials.clone();
         let verified = tokio::task::spawn_blocking(move || {
-            crate::modules::credentials::verify_id(&lookup_app_id, &credential, &key_directory)
+            credentials.verify_id(&lookup_app_id, &credential)
         })
         .await
         .map_err(|_| api_error(StatusCode::INTERNAL_SERVER_ERROR, "internal_error"))?
@@ -56,4 +56,8 @@ impl FromRequestParts<AppState> for Publisher {
             credential_id,
         })
     }
+}
+
+pub(super) async fn current_app(publisher: Publisher) -> (StatusCode, axum::Json<serde_json::Value>) {
+    (StatusCode::OK, axum::Json(serde_json::json!({"app_id": publisher.app_id})))
 }

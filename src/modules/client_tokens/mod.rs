@@ -1,10 +1,16 @@
 mod claims;
+mod handler;
 mod service;
 
 #[cfg(test)]
 mod tests;
 
 pub(crate) use service::{ClientTokenService, TOKEN_LIFETIME_SECONDS};
+
+pub(crate) fn routes(state: crate::app::state::AppState) -> axum::Router {
+    use axum::routing::post;
+    axum::Router::new().route("/v1/client-tokens", post(handler::create)).with_state(state)
+}
 
 #[derive(Clone)]
 pub(crate) struct VerifiedClientToken {

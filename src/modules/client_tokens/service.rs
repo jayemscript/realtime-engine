@@ -4,7 +4,6 @@ use super::{
 };
 use jsonwebtoken::{Algorithm, DecodingKey, EncodingKey, Header, Validation, decode, encode};
 use std::{
-    path::PathBuf,
     time::{SystemTime, UNIX_EPOCH},
 };
 
@@ -50,10 +49,10 @@ impl ClientTokenService {
     pub(crate) async fn verify(
         &self,
         token: String,
-        key_directory: PathBuf,
+        credentials: crate::modules::credentials::CredentialStore,
     ) -> Result<VerifiedClientToken, ()> {
         let service = self.clone();
-        tokio::task::spawn_blocking(move || service.verify_sync(&token, &key_directory))
+        tokio::task::spawn_blocking(move || service.verify_sync(&token, &credentials))
             .await
             .map_err(|_| ())?
     }
@@ -61,7 +60,7 @@ impl ClientTokenService {
     fn verify_sync(
         &self,
         token: &str,
-        key_directory: &std::path::Path,
+        credentials: &crate::modules::credentials::CredentialStore,
     ) -> Result<VerifiedClientToken, ()> {
         let mut validation = Validation::new(Algorithm::HS256);
         validation.leeway = 0;
@@ -88,10 +87,7 @@ impl ClientTokenService {
             return Err(());
         }
 
-        let current_id =
-            crate::modules::credentials::current_credential_id(&claims.app_id, key_directory)
-                .map_err(|_| ())?
-                .ok_or(())?;
+        let current_id = credentials.current_id(&claims.app_id)?.ok_or(())?;
         use subtle::ConstantTimeEq;
         if !bool::from(current_id.as_bytes().ct_eq(claims.credential_id.as_bytes())) {
             return Err(());

@@ -9,7 +9,6 @@ use socketioxide::{
 };
 use std::{
     convert::Infallible,
-    path::PathBuf,
     sync::Arc,
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
@@ -46,7 +45,7 @@ struct ReadyPayload<'a> {
 pub(crate) fn attach(
     router: Router,
     token_service: ClientTokenService,
-    key_directory: PathBuf,
+    credentials: crate::modules::credentials::CredentialStore,
 ) -> Router {
     let (layer, io) = SocketIo::builder()
         .transports([TransportType::Websocket])
@@ -56,19 +55,23 @@ pub(crate) fn attach(
         "/",
         on_connect.with(move |socket: SocketRef, AuthPayload(auth): AuthPayload| {
             let token_service = token_service.clone();
-            let key_directory = key_directory.clone();
-            async move { authenticate(socket, auth, token_service, key_directory).await }
+            let credentials = credentials.clone();
+            async move { authenticate(socket, auth, token_service, credentials).await }
         }),
     );
 
-    router.layer(layer)
+    router.layer(axum::Extension(io)).layer(layer)
+}
+
+pub(crate) fn app_room(app_id: &str) -> String {
+    format!("app:{app_id}")
 }
 
 async fn authenticate(
     socket: SocketRef,
     auth: Result<Option<String>, ()>,
     token_service: ClientTokenService,
-    key_directory: PathBuf,
+    credentials: crate::modules::credentials::CredentialStore,
 ) -> Result<(), &'static str> {
     let auth = match auth {
         Ok(auth) => auth,
@@ -84,7 +87,7 @@ async fn authenticate(
             return Err("unauthorized");
         }
     };
-    let identity = match token_service.verify(token, key_directory).await {
+    let identity = match token_service.verify(token, credentials).await {
         Ok(identity) => identity,
         Err(()) => {
             tracing::warn!("Socket.IO connection rejected: client token verification failed");
@@ -124,8 +127,7 @@ async fn on_connect(socket: SocketRef) {
         return;
     };
 
-    let room = format!("app:{}", identity.app_id);
-    socket.join(room);
+    socket.join(app_room(&identity.app_id));
     let payload = ReadyPayload {
         app_id: &identity.app_id,
         subject: &identity.subject,
