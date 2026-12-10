@@ -1,6 +1,12 @@
+mod errors;
 mod handlers;
+mod publisher_auth;
+mod state;
 
-use axum::{Router, routing::get};
+use axum::{
+    Router,
+    routing::{get, post},
+};
 use std::{env, io, net::SocketAddr, path::PathBuf};
 
 pub async fn serve() -> Result<(), Box<dyn std::error::Error>> {
@@ -10,14 +16,25 @@ pub async fn serve() -> Result<(), Box<dyn std::error::Error>> {
         .map_err(|error| io::Error::other(format!("invalid GATEWAY_BIND '{bind}': {error}")))?;
     let listener = tokio::net::TcpListener::bind(address)
         .await
-        .map_err(|error| io::Error::other(format!("could not bind GATEWAY_BIND '{bind}': {error}")))?;
+        .map_err(|error| {
+            io::Error::other(format!("could not bind GATEWAY_BIND '{bind}': {error}"))
+        })?;
+
+    let client_tokens =
+        crate::modules::client_tokens::ClientTokenService::new().map_err(|error| {
+            io::Error::other(format!(
+                "could not initialize client token signing key: {error}"
+            ))
+        })?;
 
     let app = Router::new()
         .route("/", get(handlers::root))
         .route("/health", get(handlers::health))
         .route("/v1/apps/current", get(handlers::current_app))
-        .with_state(handlers::AppState {
+        .route("/v1/client-tokens", post(handlers::create_client_token))
+        .with_state(state::AppState {
             key_directory: PathBuf::from("keys"),
+            client_tokens,
         });
 
     println!("realtime-engine listening on {address}");

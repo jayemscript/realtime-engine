@@ -15,7 +15,10 @@ function GuideLinks({ onSelect }: { onSelect?: () => void }) {
     <Link href="/" onClick={onSelect} className={`block rounded-lg px-3 py-2 text-sm font-medium hover:bg-accent ${pathname === "/" ? "bg-accent" : ""}`}>Overview</Link>
     <p className="px-3 pb-1 pt-5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Guides</p>
     {guides.map((guide) => <Link key={guide.href} href={guide.href} onClick={onSelect} aria-current={pathname === guide.href ? "page" : undefined} className={`flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm hover:bg-accent ${pathname === guide.href ? "bg-accent font-medium text-foreground" : "text-muted-foreground"}`}>
-      <span>{guide.title}</span>{guide.status === "planned" ? <span className="text-[10px] uppercase tracking-wide">WIP</span> : null}
+      <span>{guide.title}</span>
+      <span className="text-[10px] uppercase tracking-wide">
+        {guide.status === "planned" ? "WIP" : "Available"}
+      </span>
     </Link>)}
     <p className="px-3 pb-1 pt-5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Project</p>
     <Link href="/changelog" onClick={onSelect} aria-current={pathname === "/changelog" ? "page" : undefined} className={`flex rounded-lg px-3 py-2 text-sm hover:bg-accent ${pathname === "/changelog" ? "bg-accent font-medium" : "text-muted-foreground"}`}>Changelog <span className="ml-auto">v0.1.1</span></Link>

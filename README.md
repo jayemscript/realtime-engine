@@ -31,4 +31,4 @@ REALTIME_CREDENTIAL_KEY=******
 
 ## Postman check
 
-Check `GET /` and `GET /health` without credentials. For `GET /v1/apps/current`, send `X-Realtime-App-Id: example_app` and `Authorization: Bearer <REALTIME_CREDENTIAL_KEY>`. A valid pair returns the app ID. Missing, invalid, rotated, or mismatched credentials return `401`.
+Check `GET /` and `GET /health` without credentials. For `GET /v1/apps/current`, send `x-app-id: example_app` and `x-api-key: <REALTIME_CREDENTIAL_KEY>`. A valid pair returns the app ID. Missing, invalid, rotated, or mismatched credentials return `401`.

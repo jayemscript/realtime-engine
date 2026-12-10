@@ -12,7 +12,7 @@ Allow trusted publishers to send arbitrary JSON through the gateway to currently
 
 ### `POST /v1/events`
 
-Require `X-Realtime-App-Id` and `Authorization: Bearer <credential>` publisher headers. Accept a JSON object with a non-empty event name and a `data` property:
+Require `x-app-id` and `x-api-key` publisher headers. Accept a JSON object with a non-empty event name and a `data` property:
 
 ```json
 {"event":"order.updated","data":{"order_id":"ord_123","status":"paid"}}

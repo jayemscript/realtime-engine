@@ -1,6 +1,13 @@
-use base64::{Engine as _, engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD}};
+use base64::{
+    Engine as _,
+    engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD},
+};
 use sha2::{Digest, Sha256};
-use std::{fs, io::Write, path::{Path, PathBuf}};
+use std::{
+    fs,
+    io::Write,
+    path::{Path, PathBuf},
+};
 use subtle::ConstantTimeEq;
 use tempfile::NamedTempFile;
 
@@ -12,20 +19,33 @@ pub fn valid_app_id(app_id: &str) -> bool {
         return false;
     }
     let mut chars = app_id.chars();
-    let Some(first) = chars.next() else { return false };
+    let Some(first) = chars.next() else {
+        return false;
+    };
     if !first.is_ascii_lowercase() && !first.is_ascii_digit() {
         return false;
     }
-    if !chars.all(|character| character.is_ascii_lowercase() || character.is_ascii_digit() || character == '_' || character == '-') {
+    if !chars.all(|character| {
+        character.is_ascii_lowercase()
+            || character.is_ascii_digit()
+            || character == '_'
+            || character == '-'
+    }) {
         return false;
     }
 
-    let stem = app_id.split('.').next().unwrap_or(app_id).to_ascii_uppercase();
+    let stem = app_id
+        .split('.')
+        .next()
+        .unwrap_or(app_id)
+        .to_ascii_uppercase();
     let device_name = stem.split_whitespace().next().unwrap_or(&stem);
-    !matches!(device_name, "CON" | "PRN" | "AUX" | "NUL" | "CONIN$" | "CONOUT$")
-        && !(device_name.len() == 4
-            && (device_name.starts_with("COM") || device_name.starts_with("LPT"))
-            && matches!(device_name.as_bytes()[3], b'1'..=b'9' | 0xB9 | 0xB2 | 0xB3))
+    !matches!(
+        device_name,
+        "CON" | "PRN" | "AUX" | "NUL" | "CONIN$" | "CONOUT$"
+    ) && !(device_name.len() == 4
+        && (device_name.starts_with("COM") || device_name.starts_with("LPT"))
+        && matches!(device_name.as_bytes()[3], b'1'..=b'9' | 0xB9 | 0xB2 | 0xB3))
 }
 
 pub fn issue(app_id: &str, key_directory: PathBuf) -> Result<String, Box<dyn std::error::Error>> {
@@ -47,28 +67,64 @@ pub fn issue(app_id: &str, key_directory: PathBuf) -> Result<String, Box<dyn std
     Ok(format!("{id}.{secret}"))
 }
 
-pub fn verify(app_id: &str, credential: &str, key_directory: &Path) -> Result<bool, ()> {
+#[cfg(test)]
+fn verify(app_id: &str, credential: &str, key_directory: &Path) -> Result<bool, ()> {
+    Ok(verify_id(app_id, credential, key_directory)?.is_some())
+}
+
+pub fn verify_id(
+    app_id: &str,
+    credential: &str,
+    key_directory: &Path,
+) -> Result<Option<String>, ()> {
     if !valid_app_id(app_id) {
-        return Ok(false);
+        return Ok(None);
     }
     let (credential_id, secret) = match credential.split_once('.') {
-        Some(parts) if !parts.0.is_empty() && !parts.1.is_empty() && !parts.1.contains('.') => parts,
-        _ => return Ok(false),
+        Some(parts) if !parts.0.is_empty() && !parts.1.is_empty() && !parts.1.contains('.') => {
+            parts
+        }
+        _ => return Ok(None),
     };
-    let path = key_directory.join(format!("{app_id}.pem"));
-    let content = match fs::read_to_string(path) {
-        Ok(content) => content,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(false),
-        Err(_) => return Err(()),
+    let Some((stored_id, stored_digest)) = read_record(app_id, key_directory)? else {
+        return Ok(None);
     };
-    let (stored_id, stored_digest) = decode_record(&content).ok_or(())?;
     let presented_digest = Sha256::digest(secret.as_bytes());
     let id_matches = stored_id.as_bytes().ct_eq(credential_id.as_bytes());
     let digest_matches = stored_digest.as_slice().ct_eq(presented_digest.as_slice());
-    Ok(bool::from(id_matches & digest_matches))
+    if bool::from(id_matches & digest_matches) {
+        Ok(Some(stored_id))
+    } else {
+        Ok(None)
+    }
 }
 
-fn replace_record(directory: &Path, app_id: &str, record: &str) -> Result<(), Box<dyn std::error::Error>> {
+#[allow(dead_code)] // Used to invalidate client tokens after credential rotation.
+pub(crate) fn current_credential_id(
+    app_id: &str,
+    key_directory: &Path,
+) -> Result<Option<String>, ()> {
+    if !valid_app_id(app_id) {
+        return Ok(None);
+    }
+    Ok(read_record(app_id, key_directory)?.map(|record| record.0))
+}
+
+fn read_record(app_id: &str, key_directory: &Path) -> Result<Option<(String, Vec<u8>)>, ()> {
+    let path = key_directory.join(format!("{app_id}.pem"));
+    let content = match fs::read_to_string(path) {
+        Ok(content) => content,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(_) => return Err(()),
+    };
+    decode_record(&content).map(Some).ok_or(())
+}
+
+fn replace_record(
+    directory: &Path,
+    app_id: &str,
+    record: &str,
+) -> Result<(), Box<dyn std::error::Error>> {
     let mut temporary = NamedTempFile::new_in(directory)?;
     temporary.write_all(record.as_bytes())?;
     temporary.as_file().sync_all()?;
@@ -84,12 +140,20 @@ fn encode_record(id: &str, digest: &[u8]) -> String {
 
 fn decode_record(content: &str) -> Option<(String, Vec<u8>)> {
     let mut lines = content.lines();
-    if lines.next()? != PEM_BEGIN { return None; }
+    if lines.next()? != PEM_BEGIN {
+        return None;
+    }
     let payload = STANDARD.decode(lines.next()?).ok()?;
-    if lines.next()? != PEM_END || lines.next().is_some() { return None; }
+    if lines.next()? != PEM_END || lines.next().is_some() {
+        return None;
+    }
     let payload = String::from_utf8(payload).ok()?;
     let (id, digest) = payload.split_once('\n')?;
-    if id.len() != 32 || !id.bytes().all(|byte| byte.is_ascii_hexdigit() && !byte.is_ascii_uppercase()) {
+    if id.len() != 32
+        || !id
+            .bytes()
+            .all(|byte| byte.is_ascii_hexdigit() && !byte.is_ascii_uppercase())
+    {
         return None;
     }
     let digest = STANDARD.decode(digest).ok()?;
@@ -126,6 +190,13 @@ mod tests {
         let directory = tempfile::tempdir().unwrap();
         let first = issue("example_app", directory.path().to_path_buf()).unwrap();
         assert!(verify("example_app", &first, directory.path()).unwrap());
+        let first_id = first.split('.').next().unwrap();
+        assert_eq!(
+            verify_id("example_app", &first, directory.path())
+                .unwrap()
+                .as_deref(),
+            Some(first_id)
+        );
         assert!(!verify("other_app", &first, directory.path()).unwrap());
         assert!(!verify("example_app", "invalid", directory.path()).unwrap());
 

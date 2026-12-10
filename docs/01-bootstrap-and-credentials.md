@@ -40,8 +40,8 @@ Public health check. Return `200 application/json` while the process is serving 
 Authenticate the trusted backend using both headers:
 
 ```http
-X-Realtime-App-Id: example_app
-Authorization: Bearer <credential>
+x-app-id: example_app
+x-api-key: <credential>
 ```
 
 Return `200` with `{"app_id":"example_app"}` when the app and credential match. Return `401` for absent, malformed, invalid, revoked, or mismatched credentials. Do not return credential material in responses.
