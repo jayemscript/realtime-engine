@@ -1,0 +1,7 @@
+export const guides = [
+  { href: "/docs/bootstrap-and-credentials", title: "Bootstrap & credentials", status: "available", summary: "Run the gateway and issue app credentials." },
+  { href: "/docs/client-token-issuance", title: "Client token issuance", status: "planned", summary: "Issue short-lived tokens for connected clients." },
+  { href: "/docs/authenticated-socket-io", title: "Authenticated Socket.IO", status: "planned", summary: "Connect clients over authenticated WebSocket." },
+  { href: "/docs/json-event-publishing", title: "JSON event publishing", status: "planned", summary: "Publish app-scoped JSON to connected clients." },
+  { href: "/docs/http-polling-fallback", title: "HTTP polling fallback", status: "planned", summary: "Use polling when WebSocket transport is unavailable." },
+] as const;
