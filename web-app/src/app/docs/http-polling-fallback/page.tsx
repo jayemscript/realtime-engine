@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { GuidePage } from "@/components/site/guide-page";
+import { PollingFallbackGuide } from "@/components/site/polling-fallback-guide";
 
-export const metadata: Metadata = { title: "HTTP polling fallback" };
-export default function Page() { return <GuidePage slug="http-polling-fallback" />; }
+export const metadata: Metadata = { title: "WebSocket and polling" };
+export default function Page() { return <PollingFallbackGuide />; }

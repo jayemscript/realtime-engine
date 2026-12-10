@@ -60,8 +60,7 @@ export function SocketIoGuide() {
         Restarting the gateway invalidates existing tokens.
       </p>
       <p>
-        This release accepts WebSocket transport. HTTP polling support is documented separately
-        in the planned <Link href="/docs/http-polling-fallback">HTTP polling fallback guide</Link>.
+        This gateway supports WebSocket and HTTP polling. See the <Link href="/docs/http-polling-fallback">WebSocket and polling guide</Link> to configure client fallback and test each transport.
       </p>
 
       <h2>Receive published events</h2>

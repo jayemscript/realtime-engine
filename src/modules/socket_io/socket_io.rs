@@ -46,9 +46,13 @@ pub(crate) fn attach(
     router: Router,
     token_service: ClientTokenService,
     credentials: crate::modules::credentials::CredentialStore,
+    heartbeat_interval: Duration,
+    client_timeout: Duration,
 ) -> Router {
     let (layer, io) = SocketIo::builder()
-        .transports([TransportType::Websocket])
+        .transports([TransportType::Websocket, TransportType::Polling])
+        .ping_interval(heartbeat_interval)
+        .ping_timeout(client_timeout)
         .build_layer();
 
     io.ns(
