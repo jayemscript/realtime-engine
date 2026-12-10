@@ -35,14 +35,25 @@ export function SocketIoGuide() {
       </p>
 
       <h2>Connect with Postman</h2>
+      <p>
+        Use the client token from the previous guide. In <strong>Headers</strong>, its value is{" "}
+        <code>Bearer &lt;client-token&gt;</code>. This is the connection credential. The app API key
+        is only for backend HTTP requests.
+      </p>
       <ol>
         <li>In Postman, choose <strong>New</strong>, then <strong>Socket.IO</strong>.</li>
         <li>Enter <code>ws://127.0.0.1:8080</code> as the server URL.</li>
         <li>Open <strong>Settings</strong> and set the handshake path to <code>/socket.io/</code>.</li>
         <li>Open <strong>Headers</strong> and add <code>Authorization</code> with value <code>Bearer &lt;client-token&gt;</code>.</li>
         <li>Open <strong>Events</strong>, add <code>ready</code>, and enable listening before you connect.</li>
-        <li>Select <strong>Connect</strong>. The gateway sends a <code>ready</code> event when it accepts the token. You do not need to send a message.</li>
+        <li>Select <strong>Connect</strong>. The gateway sends <code>ready</code> automatically after accepting the token; you do not need to send a message.</li>
       </ol>
+      <p>
+        To see the result, look in Postman&apos;s right-side <strong>Response</strong> pane for an
+        incoming <code>ready</code> row, then expand it. The JSON below is an example of that server
+        output; you do not paste or send it.
+      </p>
+      <CodeBlock language="Incoming ready event · Socket.IO output" copyable={false}>{`{"app_id":"example_app","subject":"postman-user"}`}</CodeBlock>
 
       <h2>Connect from a JavaScript client</h2>
       <p>

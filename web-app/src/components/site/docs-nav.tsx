@@ -7,7 +7,7 @@ import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
-import { guides } from "@/lib/docs";
+import { CURRENT_DOCS_VERSION, guides } from "@/lib/docs";
 
 function GuideLinks({ onSelect }: { onSelect?: () => void }) {
   const pathname = usePathname();
@@ -21,7 +21,7 @@ function GuideLinks({ onSelect }: { onSelect?: () => void }) {
       </span>
     </Link>)}
     <p className="px-3 pb-1 pt-5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Project</p>
-    <Link href="/changelog" onClick={onSelect} aria-current={pathname === "/changelog" ? "page" : undefined} className={`flex rounded-lg px-3 py-2 text-sm hover:bg-accent ${pathname === "/changelog" ? "bg-accent font-medium" : "text-muted-foreground"}`}>Changelog <span className="ml-auto">v0.1.1</span></Link>
+    <Link href="/changelog" onClick={onSelect} aria-current={pathname === "/changelog" ? "page" : undefined} className={`flex rounded-lg px-3 py-2 text-sm hover:bg-accent ${pathname === "/changelog" ? "bg-accent font-medium" : "text-muted-foreground"}`}>Changelog <span className="ml-auto">{CURRENT_DOCS_VERSION}</span></Link>
   </nav>;
 }
 

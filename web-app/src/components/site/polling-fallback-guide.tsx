@@ -30,20 +30,18 @@ Content-Type: text/plain
 
 40{"token":"<client-token>"}`;
 const namespaceResponse = `GET http://127.0.0.1:8080/socket.io/?EIO=4&transport=polling&sid=<engine-sid>
-
-Expected packet prefix: 40`;
+`;
 const publishRequest = `POST http://127.0.0.1:8080/v1/events
 x-app-id: example_app
 x-api-key: <app-credential>
 Content-Type: application/json
 
 {"event":"order.updated","data":{"order_id":"order-123","status":"shipped"}}`;
-const pingPong = `GET /socket.io/?EIO=4&transport=polling&sid=<engine-sid>
-Response packet: 2
-
-POST /socket.io/?EIO=4&transport=polling&sid=<engine-sid>
+const pingRequest = `GET http://127.0.0.1:8080/socket.io/?EIO=4&transport=polling&sid=<engine-sid>`;
+const pongRequest = `POST http://127.0.0.1:8080/socket.io/?EIO=4&transport=polling&sid=<engine-sid>
 Content-Type: text/plain
-Body: 3`;
+
+3`;
 
 export function PollingFallbackGuide() {
   return (
@@ -78,48 +76,58 @@ export function PollingFallbackGuide() {
 
       <h2>Test polling with HTTP requests in Postman</h2>
       <p>
-        Create ordinary HTTP requests for the steps below. Keep the same Engine.IO <code>sid</code>
-        for every request in this session. It is returned by the initial handshake and is separate
-        from the Socket.IO namespace ID.
+        These are ordinary HTTP requests, not Postman Socket.IO requests. Copy the Engine.IO{" "}
+        <code>sid</code> from the first response and reuse it in each later polling URL. It belongs
+        to this polling session and is different from the Socket.IO namespace ID.
       </p>
       <h3>1. Start a polling session</h3>
       <p>Send this GET request. In the response, copy the value of <code>sid</code>.</p>
-      <CodeBlock language="HTTP GET">{handshake}</CodeBlock>
-      <p>The response starts with packet <code>0</code>, followed by the open details.</p>
-      <CodeBlock language="Example response">{openingPacket}</CodeBlock>
+      <CodeBlock language="Request · HTTP GET">{handshake}</CodeBlock>
+      <p>The response starts with packet <code>0</code>. Copy its <code>sid</code> value for the next request.</p>
+      <CodeBlock language="Response output · opening packet" copyable={false}>{openingPacket}</CodeBlock>
 
       <h3>2. Authenticate the Socket.IO namespace</h3>
       <p>
-        Create a POST request using the copied <code>sid</code>. Set the header to
-        <code> Content-Type: text/plain</code>. Choose <strong>Body → raw → Text</strong> and enter
-        the packet shown below.
+        Create an HTTP <strong>POST</strong> with the copied sid in its URL and header{" "}
+        <code>Content-Type: text/plain</code>. In Postman choose <strong>Body → raw → Text</strong>.
+        Paste only the packet <code>40&#123;&quot;token&quot;:&quot;&lt;client-token&gt;&quot;&#125;</code> as the body.
       </p>
-      <CodeBlock language="HTTP POST · Body → raw → Text">{namespaceRequest}</CodeBlock>
-      <p>The POST should return <code>200</code> with <code>ok</code>. Then send this GET with the same sid.</p>
-      <CodeBlock language="HTTP GET">{namespaceResponse}</CodeBlock>
+      <CodeBlock language="POST request details · body is raw Text">{namespaceRequest}</CodeBlock>
       <p>
-        A valid token produces a namespace acknowledgment beginning with <code>40</code>. An
-        invalid token produces a connect error beginning with <code>44</code> and a message of
-        <code> unauthorized</code>.
+        The POST response is HTTP <code>200</code> with <code>ok</code>. Next send the polling GET
+        below with the same sid. Its response is output from the server, not text to paste.
       </p>
+      <CodeBlock language="Next GET request">{namespaceResponse}</CodeBlock>
+      <p>
+        A valid token produces a namespace acknowledgment packet beginning with <code>40</code>.
+        The server then sends the <code>ready</code> event. An invalid token produces a connect
+        error packet beginning with <code>44</code> and message <code>unauthorized</code>.
+      </p>
+      <CodeBlock language="Server output · namespace acknowledgment / error" copyable={false}>{`40{"sid":"<socket-id>"}
+44{"message":"unauthorized"}`}</CodeBlock>
+      <CodeBlock language="Server output · ready event" copyable={false}>{`42["ready",{"app_id":"example_app","subject":"postman-user"}]`}</CodeBlock>
 
       <h3>3. Publish and read an event</h3>
       <p>
-        Publish using the <Link href="/docs/json-event-publishing">event publishing HTTP request</Link>.
-        The publisher receives an empty <code>202 Accepted</code>. Poll again with GET and the same
-        Engine.IO sid. The response includes packet <code>42</code> containing
-        <code> realtime_event</code> and the original JSON envelope, including
-        <code> order.updated</code>.
+        Publish with the HTTP request described in the <Link href="/docs/json-event-publishing">event publishing guide</Link>.
+        The publisher gets an empty <code>202 Accepted</code> response. Then send a GET using the
+        same Engine.IO sid. That GET response contains the incoming Socket.IO packet <code>42</code>,
+        the event name <code>realtime_event</code>, and the original envelope (including <code>order.updated</code>).
       </p>
       <CodeBlock language="Publishing request reference">{publishRequest}</CodeBlock>
-      <p>Engine.IO joins multiple packets in one polling response with the record separator character.</p>
+      <p>That GET response is where you read the received event JSON. The publisher&apos;s HTTP response stays empty.</p>
 
-      <h3>4. Keep the polling session alive</h3>
+      <h3>Session troubleshooting: keep polling alive</h3>
       <p>
-        When a polling GET returns ping packet <code>2</code>, POST pong packet <code>3</code> to
-        the same URL and sid. The defaults are a ping every 15 seconds and a 30 second pong timeout.
+        Keep sending GET requests with the same sid to receive packets. If the server sends ping
+        packet <code>2</code>, reply with pong packet <code>3</code> in a POST request using that
+        same sid. The gateway pings every 15 seconds by default and waits up to 30 seconds for pong.
       </p>
-      <CodeBlock language="Ping and pong">{pingPong}</CodeBlock>
+      <CodeBlock language="Polling GET request">{pingRequest}</CodeBlock>
+      <p>The ping below is a server response. Do not paste it into a request body.</p>
+      <CodeBlock language="Server output · ping packet" copyable={false}>{"2"}</CodeBlock>
+      <p>To reply, create a POST request to the same polling URL, set <code>Content-Type: text/plain</code>, and put only <code>3</code> in <strong>Body → raw → Text</strong>:</p>
+      <CodeBlock language="Pong request · body is raw Text">{pongRequest}</CodeBlock>
       <p>
         The gateway reads <code>GATEWAY_HEARTBEAT_INTERVAL_SECS</code> and
         <code> GATEWAY_CLIENT_TIMEOUT_SECS</code>. Expired sessions reject further requests using

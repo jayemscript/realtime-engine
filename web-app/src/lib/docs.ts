@@ -1,4 +1,13 @@
-export const guides = [
+type Guide = {
+  href: string;
+  title: string;
+  status: "available" | "planned";
+  summary: string;
+};
+
+export const CURRENT_DOCS_VERSION = "v0.1.5";
+
+export const guides: readonly Guide[] = [
   { href: "/docs/bootstrap-and-credentials", title: "Bootstrap & credentials", status: "available", summary: "Run the gateway and issue app credentials." },
   { href: "/docs/client-token-issuance", title: "Client token issuance", status: "available", summary: "Issue five-minute client tokens from an authenticated backend." },
   { href: "/docs/authenticated-socket-io", title: "Authenticated Socket.IO", status: "available", summary: "Connect clients with short-lived, app-scoped tokens over WebSocket." },

@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { CodeBlock } from "@/components/site/code-block";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 const curlRequest = `curl --include --request POST 'http://127.0.0.1:8080/v1/events' \\
   --header 'Content-Type: application/json' \\
@@ -17,103 +16,86 @@ const requestBody = `{
   }
 }`;
 
+const receivedEvent = `{
+  "event": "order.updated",
+  "data": {
+    "order_id": "order-123",
+    "status": "shipped"
+  }
+}`;
+
 export function JsonEventPublishingGuide() {
   return (
     <article className="api-markdown mx-auto min-w-0 max-w-3xl">
       <Badge>Available</Badge>
       <h1>JSON event publishing</h1>
       <p>
-        Send an HTTP request from your trusted backend. The gateway immediately forwards its JSON
-        to connected Socket.IO clients belonging to the same app. It does not save events or
-        replay them later.
+        Send JSON from your trusted backend to connected Socket.IO clients for the same app. The
+        gateway delivers it live; it does not save events or replay them after a client reconnects.
       </p>
       <p>
-        First follow <Link href="/docs/bootstrap-and-credentials">Bootstrap &amp; credentials</Link>
-        {" "}and <Link href="/docs/client-token-issuance">Client token issuance</Link>, then connect
-        a client using <Link href="/docs/authenticated-socket-io">Authenticated Socket.IO</Link>.
+        Before starting, follow <Link href="/docs/bootstrap-and-credentials">Bootstrap &amp; credentials</Link>,{" "}
+        <Link href="/docs/client-token-issuance">Client token issuance</Link>, and{" "}
+        <Link href="/docs/authenticated-socket-io">Authenticated Socket.IO</Link>.
       </p>
 
-      <h2>Two Postman requests</h2>
-      <p>
-        Keep a Socket.IO request open to receive the event. Use a separate HTTP request to publish
-        it. The HTTP response confirms acceptance; the JSON arrives in the Socket.IO request.
-      </p>
+      <h2>Send and receive one event in Postman</h2>
+      <p>You will use two separate Postman requests: one Socket.IO connection and one HTTP publish request.</p>
 
-      <Tabs defaultValue="receive" className="my-6 min-w-0">
-        <TabsList aria-label="Postman steps">
-          <TabsTrigger value="receive">1. Receive in Socket.IO</TabsTrigger>
-          <TabsTrigger value="publish">2. Publish with HTTP</TabsTrigger>
-        </TabsList>
-
-        <TabsContent value="receive" className="space-y-4">
-          <ol className="list-decimal space-y-2 pl-5 text-sm leading-6">
-            <li>In Postman, choose <strong>New → Socket.IO</strong>.</li>
-            <li>Set the URL to <code>ws://127.0.0.1:8080</code> and the handshake path to <code>/socket.io/</code>.</li>
-            <li>In <strong>Headers</strong>, add <code>Authorization</code>: <code>Bearer &lt;client-token&gt;</code>.</li>
-            <li>Select <strong>Connect</strong> and wait for Postman to show Connected.</li>
-            <li>Open <strong>Events</strong>, add <code>realtime_event</code>, and turn on <strong>Listen</strong>.</li>
-            <li>Leave this Socket.IO request connected while you publish in the next tab.</li>
-          </ol>
-          <p className="text-sm leading-6">
-            <strong>Where the JSON appears:</strong> after you send the HTTP request, look in the
-            Socket.IO request&apos;s right-hand <strong>Response</strong> pane for a new incoming
-            <code> realtime_event</code> row. Expand that row to inspect the JSON. The separate
-            <strong> Listening to realtime_event</strong> row only means the listener is enabled.
-          </p>
-        </TabsContent>
-
-        <TabsContent value="publish" className="space-y-4">
-          <p className="text-sm leading-6">
-            In another Postman tab, create an <strong>HTTP</strong> request. Set method to
-            <strong> POST</strong> and URL to <code>http://127.0.0.1:8080/v1/events</code>.
-          </p>
-          <p className="text-sm leading-6">
-            Add these headers. The app credential is for your trusted publisher/backend; do not
-            put it in a client app.
-          </p>
-          <ul className="list-disc space-y-1 pl-5 text-sm leading-6">
-            <li><code>Content-Type</code>: <code>application/json</code></li>
-            <li><code>x-app-id</code>: <code>example_app</code></li>
-            <li><code>x-api-key</code>: <code>&lt;app-credential&gt;</code></li>
-          </ul>
-          <p className="text-sm leading-6">
-            In <strong>Body → raw → JSON</strong>, paste this request body. This is the JSON you
-            send to the HTTP endpoint.
-          </p>
-          <CodeBlock language="HTTP request body · Body → raw → JSON">{requestBody}</CodeBlock>
-          <p className="text-sm leading-6">Or import this same request into Postman from cURL:</p>
-          <CodeBlock language="cURL">{curlRequest}</CodeBlock>
-          <p className="text-sm leading-6">
-            The <code>event</code> field identifies the application event inside the received
-            envelope. Clients listen for the gateway event <code>realtime_event</code>.
-            <code> data</code> can be any JSON value: object, array, string, number, boolean, or <code>null</code>. The
-            gateway also preserves extra fields you include in the request object.
-          </p>
-        </TabsContent>
-      </Tabs>
-
-      <h2>See the result</h2>
-      <ol className="list-decimal space-y-2 pl-5 text-sm leading-6">
-        <li>In the HTTP request tab, select <strong>Send</strong>. Expect <code>202 Accepted</code> with an empty response body.</li>
-        <li>Switch back to the connected Socket.IO tab. Look in the right-hand <strong>Response</strong> pane for the new incoming <code>realtime_event</code> row.</li>
-        <li>Expand the incoming row to see the delivered request JSON, including <code>event</code> and <code>data</code>.</li>
+      <h3>1. Connect a Socket.IO client</h3>
+      <ol>
+        <li>Create a Postman request with <strong>New → Socket.IO</strong>.</li>
+        <li>Set the URL to <code>ws://127.0.0.1:8080</code> and the handshake path to <code>/socket.io/</code>.</li>
+        <li>Under <strong>Headers</strong>, add <code>Authorization</code> with value <code>Bearer &lt;client-token&gt;</code>.</li>
+        <li>Select <strong>Connect</strong>. After it connects, open <strong>Events</strong>, add <code>realtime_event</code>, and switch <strong>Listen</strong> on.</li>
+        <li>Leave this Socket.IO request open. Its right-side <strong>Response</strong> pane is where the published JSON will appear.</li>
       </ol>
       <p>
-        No JSON is expected in the HTTP response. A <code>202</code> means the gateway accepted
-        the broadcast; it does not wait for client acknowledgments. If no matching client is
-        connected, the request still returns <code>202</code> and nobody receives the event.
+        The <strong>Listening to realtime_event</strong> row only confirms that Postman is listening.
+        The actual event appears as a new row in the Response pane after the HTTP publish below.
       </p>
 
-      <h2>Errors and delivery</h2>
-      <ul className="list-disc space-y-2 pl-5 text-sm leading-6">
-        <li><code>400</code> <code>{`{"error":"invalid_request"}`}</code> — malformed JSON, blank or missing event name, or missing data.</li>
-        <li><code>401</code> <code>{`{"error":"unauthorized"}`}</code> — the app ID and credential do not match.</li>
-        <li><code>413</code> <code>{`{"error":"payload_too_large"}`}</code> — request body exceeds 65,536 bytes.</li>
-        <li><code>500</code> <code>{`{"error":"internal_error"}`}</code> — the gateway could not verify the credential or deliver through its adapter.</li>
+      <h3>2. Send a separate HTTP publish request</h3>
+      <p>
+        Create another Postman request using the <strong>HTTP</strong> request type. Set method to{" "}
+        <strong>POST</strong> and URL to <code>http://127.0.0.1:8080/v1/events</code>.
+      </p>
+      <p>Add these request headers. The app credential is the trusted publisher credential and must stay on your backend.</p>
+      <ul>
+        <li><code>Content-Type</code>: <code>application/json</code></li>
+        <li><code>x-app-id</code>: <code>example_app</code></li>
+        <li><code>x-api-key</code>: <code>&lt;app-credential&gt;</code></li>
+      </ul>
+      <p>In <strong>Body → raw → JSON</strong>, paste this HTTP request body:</p>
+      <CodeBlock language="Request body · HTTP Body → raw → JSON">{requestBody}</CodeBlock>
+      <p>Or import the equivalent cURL command into Postman using <strong>Import → Raw text</strong>:</p>
+      <CodeBlock language="cURL command">{curlRequest}</CodeBlock>
+      <p>
+        The required <code>event</code> is a label kept inside the JSON. Clients listen for the fixed
+        Socket.IO event name <code>realtime_event</code>. The <code>data</code> value may be any JSON
+        type: object, array, string, number, boolean, or <code>null</code>. Additional fields are preserved.
+      </p>
+
+      <h3>3. Read the two results</h3>
+      <ol>
+        <li>In the HTTP request tab, click <strong>Send</strong>. The response is <strong>202 Accepted</strong> with an empty body.</li>
+        <li>Switch back to the still-connected Socket.IO request.</li>
+        <li>In its right-side <strong>Response</strong> pane, find and expand the new incoming <code>realtime_event</code> row to see the JSON.</li>
+      </ol>
+      <p><strong>HTTP result:</strong> the publish request is accepted; no JSON is returned there.</p>
+      <CodeBlock language="HTTP response · 202 Accepted · empty body" copyable={false}>{"(empty response body)"}</CodeBlock>
+      <p><strong>Socket.IO result:</strong> this is the JSON envelope shown in the expanded incoming event row.</p>
+      <CodeBlock language="Incoming realtime_event · Socket.IO output" copyable={false}>{receivedEvent}</CodeBlock>
+
+      <h2>Quick troubleshooting</h2>
+      <ul>
+        <li><code>401 Unauthorized</code> — check that <code>x-app-id</code> and <code>x-api-key</code> are the matching current publisher credentials.</li>
+        <li><code>404 Not Found</code> — check the URL and confirm the running gateway includes the <code>POST /v1/events</code> route.</li>
+        <li><code>202 Accepted</code> but no incoming event — confirm a client for the same app is connected, <code>realtime_event</code> listening is on, and you checked the Socket.IO Response pane.</li>
       </ul>
       <p>
-        Delivery is live and app-scoped. Only sockets authenticated for <code>example_app</code>
-        receive this example. Disconnected clients do not receive missed events after reconnecting.
+        A <code>202</code> means the gateway accepted the broadcast; it does not wait for a client
+        acknowledgment. If no matching client is connected, nothing is delivered and there is no later replay.
       </p>
     </article>
   );

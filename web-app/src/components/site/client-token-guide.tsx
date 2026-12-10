@@ -50,8 +50,15 @@ export function ClientTokenGuide() {
 
       <h2>Request a client token</h2>
       <p>
-        Choose cURL or Postman. The app ID and API key must belong to the same app.
+        This is an HTTP request. In Postman, use method <strong>POST</strong>, URL{" "}
+        <code>http://127.0.0.1:8080/v1/client-tokens</code>, and these headers. The app ID and
+        API key must belong to the same app.
       </p>
+      <ul>
+        <li><code>Content-Type</code>: <code>application/json</code></li>
+        <li><code>x-app-id</code>: <code>example_app</code></li>
+        <li><code>x-api-key</code>: <code>&lt;app-credential&gt;</code> (the publisher credential; keep it on your backend)</li>
+      </ul>
       <ApiRequestExample curl={tokenRequest} label="POST /v1/client-tokens" />
       <h3>Postman request body</h3>
       <p>
@@ -59,7 +66,7 @@ export function ClientTokenGuide() {
         <strong> JSON</strong>. Send this body with the request. The <code>subject</code> is the client
         identity you want the token to represent.
       </p>
-      <CodeBlock language="JSON request body">{tokenRequestBody}</CodeBlock>
+      <CodeBlock language="HTTP request body · Body → raw → JSON">{tokenRequestBody}</CodeBlock>
 
       <h2>Successful response</h2>
       <p>
@@ -67,7 +74,12 @@ export function ClientTokenGuide() {
         <code> no-store</code> because it contains a bearer token. The token is scoped to the
         authenticated app and expires after five minutes.
       </p>
-      <CodeBlock language="http">{successResponse}</CodeBlock>
+      <CodeBlock language="HTTP response · 201 Created · output" copyable={false}>{successResponse}</CodeBlock>
+      <p>
+        From the response, copy only the value of <code>token</code>. That client token is the
+        connection credential you will paste into the Socket.IO request&apos;s <code>Authorization</code>
+        header as <code>Bearer &lt;client-token&gt;</code>. Do not use the app credential in that header.
+      </p>
 
       <h2>Subject</h2>
       <p>
@@ -82,7 +94,7 @@ export function ClientTokenGuide() {
         or mismatched app credentials return <code>401</code>. Oversized bodies return
         <code>413</code>. Credential-store and signing failures return <code>500</code>.
       </p>
-      <CodeBlock language="http">{errorResponses}</CodeBlock>
+      <CodeBlock language="HTTP error responses · output" copyable={false}>{errorResponses}</CodeBlock>
 
       <h2>Rotate credentials</h2>
       <ol>
