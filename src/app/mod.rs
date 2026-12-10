@@ -1,7 +1,7 @@
 mod cli;
 pub(crate) mod state;
 
-use axum::{Router, middleware, routing::get};
+use axum::{Router, middleware};
 use std::{env, io, net::SocketAddr};
 
 pub(crate) async fn run() -> Result<(), Box<dyn std::error::Error>> {
@@ -32,3 +32,4 @@ async fn serve() -> Result<(), Box<dyn std::error::Error>> {
     axum::serve(listener, app).await?;
     Ok(())
 }
+

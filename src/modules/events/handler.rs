@@ -39,7 +39,7 @@ pub(super) async fn publish_event(
 
     match io
         .to(crate::modules::socket_io::app_room(&publisher.app_id))
-        .emit(&envelope.event, &envelope.raw)
+        .emit("realtime_event", &envelope.raw)
         .await
     {
         Ok(()) => StatusCode::ACCEPTED.into_response(),
@@ -59,7 +59,6 @@ pub(super) async fn publish_event(
 }
 
 struct ParsedEnvelope {
-    event: String,
     raw: Box<RawValue>,
 }
 
@@ -71,10 +70,8 @@ fn parse_envelope(body: &[u8]) -> Result<ParsedEnvelope, ()> {
     }
     // Touch the required raw data field so the deserializer enforces its presence.
     let _ = envelope.data.get();
-    Ok(ParsedEnvelope {
-        event: envelope.event.to_owned(),
-        raw,
-    })
+    let _ = envelope.event;
+    Ok(ParsedEnvelope { raw })
 }
 
 #[cfg(test)]
@@ -94,7 +91,7 @@ mod tests {
         ] {
             let body = format!(r#"{{"event":"order.updated","data":{data},"meta":1}}"#);
             let parsed = parse_envelope(body.as_bytes()).unwrap();
-            assert_eq!(parsed.event, "order.updated");
+            assert!(parsed.raw.get().contains("\"event\":\"order.updated\""));
             assert_eq!(parsed.raw.get(), body);
         }
     }

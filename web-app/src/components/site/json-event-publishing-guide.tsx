@@ -84,8 +84,9 @@ export function JsonEventPublishingGuide() {
           <p className="text-sm leading-6">Or import this same request into Postman from cURL:</p>
           <CodeBlock language="cURL">{curlRequest}</CodeBlock>
           <p className="text-sm leading-6">
-            The <code>event</code> is the event name clients listen for. <code>data</code> can be
-            any JSON value: object, array, string, number, boolean, or <code>null</code>. The
+            The <code>event</code> field identifies the application event inside the received
+            envelope. Clients listen for the gateway event <code>realtime_event</code>.
+            <code> data</code> can be any JSON value: object, array, string, number, boolean, or <code>null</code>. The
             gateway also preserves extra fields you include in the request object.
           </p>
         </TabsContent>

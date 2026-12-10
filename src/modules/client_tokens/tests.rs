@@ -4,14 +4,14 @@ use super::{
 };
 use jsonwebtoken::{Algorithm, DecodingKey, EncodingKey, Header, Validation, decode, encode};
 use std::time::{SystemTime, UNIX_EPOCH};
+use crate::modules::credentials::CredentialStore;
 
 fn service(fill: u8) -> ClientTokenService {
     ClientTokenService::from_key([fill; 32])
 }
 
 fn issue_pair(directory: &std::path::Path) -> (String, String) {
-    let credential =
-        crate::modules::credentials::issue("example_app", directory.to_path_buf()).unwrap();
+    let credential = CredentialStore::new(directory).issue("example_app").unwrap();
     let credential_id = credential.split('.').next().unwrap().to_owned();
     (credential, credential_id)
 }
@@ -44,7 +44,7 @@ async fn issued_token_has_scoped_claims_and_five_minute_lifetime() {
         .issue("example_app", &credential_id, "postman-user")
         .unwrap();
     let verified = token_service
-        .verify(token.clone(), directory.path().to_path_buf())
+        .verify(token.clone(), CredentialStore::new(directory.path()))
         .await
         .unwrap();
     assert_eq!(verified.app_id, "example_app");
@@ -79,7 +79,7 @@ async fn rejects_tampering_wrong_algorithm_and_wrong_audience() {
     pieces[1].replace_range(0..1, replacement);
     assert!(
         token_service
-            .verify(pieces.join("."), directory.path().to_path_buf())
+            .verify(pieces.join("."), CredentialStore::new(directory.path()))
             .await
             .is_err()
     );
@@ -94,7 +94,7 @@ async fn rejects_tampering_wrong_algorithm_and_wrong_audience() {
         encode(&Header::new(Algorithm::HS512), &token_claims, &signing_key).unwrap();
     assert!(
         token_service
-            .verify(wrong_algorithm, directory.path().to_path_buf())
+            .verify(wrong_algorithm, CredentialStore::new(directory.path()))
             .await
             .is_err()
     );
@@ -112,7 +112,7 @@ async fn rejects_tampering_wrong_algorithm_and_wrong_audience() {
     .unwrap();
     assert!(
         token_service
-            .verify(wrong_audience, directory.path().to_path_buf())
+            .verify(wrong_audience, CredentialStore::new(directory.path()))
             .await
             .is_err()
     );
@@ -136,7 +136,7 @@ async fn rejects_tokens_at_or_past_expiry() {
         .unwrap();
         assert!(
             token_service
-                .verify(token, directory.path().to_path_buf())
+                .verify(token, CredentialStore::new(directory.path()))
                 .await
                 .is_err()
         );
@@ -153,13 +153,13 @@ async fn process_restart_rotation_and_removal_invalidate_tokens() {
     let old_token = token_service.issue("example_app", &old_id, "user").unwrap();
     assert!(
         token_service
-            .verify(old_token.clone(), directory.path().to_path_buf())
+            .verify(old_token.clone(), CredentialStore::new(directory.path()))
             .await
             .is_ok()
     );
     assert!(
         service(10)
-            .verify(old_token.clone(), directory.path().to_path_buf())
+            .verify(old_token.clone(), CredentialStore::new(directory.path()))
             .await
             .is_err()
     );
@@ -167,14 +167,14 @@ async fn process_restart_rotation_and_removal_invalidate_tokens() {
     let (_, new_id) = issue_pair(directory.path());
     assert!(
         token_service
-            .verify(old_token, directory.path().to_path_buf())
+            .verify(old_token, CredentialStore::new(directory.path()))
             .await
             .is_err()
     );
     let fresh_token = token_service.issue("example_app", &new_id, "user").unwrap();
     assert!(
         token_service
-            .verify(fresh_token.clone(), directory.path().to_path_buf())
+            .verify(fresh_token.clone(), CredentialStore::new(directory.path()))
             .await
             .is_ok()
     );
@@ -182,7 +182,7 @@ async fn process_restart_rotation_and_removal_invalidate_tokens() {
     std::fs::remove_file(directory.path().join("example_app.pem")).unwrap();
     assert!(
         token_service
-            .verify(fresh_token, directory.path().to_path_buf())
+            .verify(fresh_token, CredentialStore::new(directory.path()))
             .await
             .is_err()
     );
@@ -197,3 +197,4 @@ fn validates_subject_without_normalizing_accepted_values() {
     assert!(!super::valid_subject(&"é".repeat(129)));
     assert!(super::valid_subject(&"é".repeat(128)));
 }
+
