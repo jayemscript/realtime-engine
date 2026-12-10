@@ -1,0 +1,6 @@
+/target/
+/.env
+/.env.local
+/keys/*.pem
+/main.exe
+/main.pdb

@@ -1,0 +1,27 @@
+[package]
+name="realtime-engine"
+version="0.1.0"
+edition = "2024"
+rust-version = "1.88"
+description = "A lightweight, namespace-aware WebSocket event gateway"
+license = "MIT"
+
+[[bin]]
+name = "realtime-engine"
+path = "src/main.rs"
+
+[dependencies]
+axum = { version = "0.8", features = ["ws"] }
+dotenvy = "0.15"
+futures-util = "0.3"
+jsonwebtoken = { version = "12", default-features = false, features = ["rust_crypto", "use_pem"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+subtle = "2"
+tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
+tokio-util = { version = "0.7", features = ["rt"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "signal", "sync", "time", "test-util"] }
