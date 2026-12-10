@@ -38,6 +38,10 @@ export function JsonEventPublishingGuide() {
         <Link href="/docs/client-token-issuance">Client token issuance</Link>, and{" "}
         <Link href="/docs/authenticated-socket-io">Authenticated Socket.IO</Link>.
       </p>
+      <p>
+        To understand app publish limits and automatic Redis fallback, see{" "}
+        <Link href="/docs/memory-management">Memory management and Redis</Link>.
+      </p>
 
       <h2>Send and receive one event in Postman</h2>
       <p>You will use two separate Postman requests: one Socket.IO connection and one HTTP publish request.</p>

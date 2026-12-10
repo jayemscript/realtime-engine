@@ -9,7 +9,8 @@ use socketioxide::{
 };
 use std::{
     convert::Infallible,
-    sync::Arc,
+    collections::HashMap,
+    sync::{Arc, Mutex, atomic::{AtomicBool, AtomicUsize, Ordering}},
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 use tokio_util::sync::CancellationToken;
@@ -17,6 +18,88 @@ use tokio_util::sync::CancellationToken;
 use crate::modules::client_tokens::{ClientTokenService, VerifiedClientToken};
 
 const READY_EVENT_DELAY: Duration = Duration::from_millis(100);
+
+#[derive(Clone)]
+struct ConnectionLimits {
+    state: Arc<ConnectionLimitState>,
+}
+
+struct ConnectionLimitState {
+    max_total: usize,
+    max_per_app: usize,
+    total: AtomicUsize,
+    apps: Mutex<HashMap<String, usize>>,
+}
+
+#[derive(Clone)]
+struct ConnectionLease(Arc<LeaseState>);
+
+struct LeaseState {
+    limits: Arc<ConnectionLimitState>,
+    app_id: String,
+    released: AtomicBool,
+}
+
+impl ConnectionLimits {
+    fn new(max_total: u64, max_per_app: u64) -> Self {
+        Self {
+            state: Arc::new(ConnectionLimitState {
+                max_total: max_total as usize,
+                max_per_app: max_per_app as usize,
+                total: AtomicUsize::new(0),
+                apps: Mutex::new(HashMap::new()),
+            }),
+        }
+    }
+
+    fn reserve(&self, app_id: &str) -> Option<ConnectionLease> {
+        let mut apps = self.state.apps.lock().ok()?;
+        let app_count = apps.get(app_id).copied().unwrap_or_default();
+        let total = self.state.total.load(Ordering::Acquire);
+        if total >= self.state.max_total || app_count >= self.state.max_per_app {
+            return None;
+        }
+        self.state.total.fetch_add(1, Ordering::AcqRel);
+        apps.insert(app_id.to_owned(), app_count + 1);
+        Some(ConnectionLease(Arc::new(LeaseState {
+            limits: Arc::clone(&self.state),
+            app_id: app_id.to_owned(),
+            released: AtomicBool::new(false),
+        })))
+    }
+}
+
+impl ConnectionLease {
+    fn release(&self) {
+        if self.0.released.swap(true, Ordering::AcqRel) {
+            return;
+        }
+        let mut apps = self.0.limits.apps.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        if let Some(count) = apps.get_mut(&self.0.app_id) {
+            *count -= 1;
+            if *count == 0 {
+                apps.remove(&self.0.app_id);
+            }
+        }
+        self.0.limits.total.fetch_sub(1, Ordering::AcqRel);
+    }
+}
+
+impl Drop for LeaseState {
+    fn drop(&mut self) {
+        if self.released.swap(true, Ordering::AcqRel) {
+            return;
+        }
+        let mut apps = self.limits.apps.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        if let Some(count) = apps.get_mut(&self.app_id) {
+            *count -= 1;
+            if *count == 0 {
+                apps.remove(&self.app_id);
+            }
+        }
+        self.limits.total.fetch_sub(1, Ordering::AcqRel);
+    }
+}
 
 struct AuthPayload(Result<Option<String>, ()>);
 
@@ -48,11 +131,16 @@ pub(crate) fn attach(
     credentials: crate::modules::credentials::CredentialStore,
     heartbeat_interval: Duration,
     client_timeout: Duration,
+    max_connections: u64,
+    max_connections_per_app: u64,
 ) -> Router {
+    let limits = ConnectionLimits::new(max_connections, max_connections_per_app);
     let (layer, io) = SocketIo::builder()
         .transports([TransportType::Websocket, TransportType::Polling])
         .ping_interval(heartbeat_interval)
         .ping_timeout(client_timeout)
+        .connect_timeout(Duration::from_secs(5))
+        .max_buffer_size(64)
         .build_layer();
 
     io.ns(
@@ -60,7 +148,8 @@ pub(crate) fn attach(
         on_connect.with(move |socket: SocketRef, AuthPayload(auth): AuthPayload| {
             let token_service = token_service.clone();
             let credentials = credentials.clone();
-            async move { authenticate(socket, auth, token_service, credentials).await }
+            let limits = limits.clone();
+            async move { authenticate(socket, auth, token_service, credentials, limits).await }
         }),
     );
 
@@ -76,6 +165,7 @@ async fn authenticate(
     auth: Result<Option<String>, ()>,
     token_service: ClientTokenService,
     credentials: crate::modules::credentials::CredentialStore,
+    limits: ConnectionLimits,
 ) -> Result<(), &'static str> {
     let auth = match auth {
         Ok(auth) => auth,
@@ -98,8 +188,13 @@ async fn authenticate(
             return Err("unauthorized");
         }
     };
+    let Some(lease) = limits.reserve(&identity.app_id) else {
+        tracing::warn!("Socket.IO connection rejected: connection limit reached");
+        return Err("connection_limit_reached");
+    };
     tracing::info!("Socket.IO client token verified");
     socket.extensions.insert(identity);
+    socket.extensions.insert(lease);
     Ok(())
 }
 
@@ -131,6 +226,30 @@ async fn on_connect(socket: SocketRef) {
         return;
     };
 
+    let Some(lease) = socket.extensions.get::<ConnectionLease>() else {
+        tracing::error!("Socket.IO connected handler ran without a connection reservation");
+        let _ = socket.disconnect();
+        return;
+    };
+    let cancellation = CancellationToken::new();
+    let disconnect_cancellation = cancellation.clone();
+    socket.on_disconnect(async move |_socket: SocketRef| {
+        lease.release();
+        disconnect_cancellation.cancel();
+    });
+
+    let expires_in = remaining_until_expiry(identity.expires_at, unix_duration());
+    let expiry_socket = socket.clone();
+    tokio::spawn(async move {
+        tokio::select! {
+            _ = tokio::time::sleep(expires_in) => {
+                tracing::info!("Socket.IO client disconnected at token expiry");
+                let _ = expiry_socket.disconnect();
+            }
+            _ = cancellation.cancelled() => {}
+        }
+    });
+
     socket.join(app_room(&identity.app_id));
     let payload = ReadyPayload {
         app_id: &identity.app_id,
@@ -141,23 +260,6 @@ async fn on_connect(socket: SocketRef) {
         Ok(()) => tracing::info!("Socket.IO ready event emitted"),
         Err(error) => tracing::warn!(%error, "Socket.IO ready event could not be emitted"),
     }
-
-    let cancellation = CancellationToken::new();
-    let disconnect_cancellation = cancellation.clone();
-    socket.on_disconnect(async move |_socket: SocketRef| {
-        disconnect_cancellation.cancel();
-    });
-
-    let expires_in = remaining_until_expiry(identity.expires_at, unix_duration());
-    tokio::spawn(async move {
-        tokio::select! {
-            _ = tokio::time::sleep(expires_in) => {
-                tracing::info!("Socket.IO client disconnected at token expiry");
-                let _ = socket.disconnect();
-            }
-            _ = cancellation.cancelled() => {}
-        }
-    });
 }
 
 fn unix_duration() -> Duration {
@@ -188,6 +290,21 @@ mod tests {
             remaining_until_expiry(12, Duration::from_secs(13)),
             Duration::ZERO
         );
+    }
+
+    #[test]
+    fn connection_reservations_enforce_process_and_app_limits_then_release() {
+        let limits = ConnectionLimits::new(2, 1);
+        let first_app = limits.reserve("example_app").unwrap();
+        assert!(limits.reserve("example_app").is_none());
+
+        let second_app = limits.reserve("another_app").unwrap();
+        assert!(limits.reserve("third_app").is_none());
+
+        first_app.release();
+        assert!(limits.reserve("example_app").is_some());
+        drop(second_app);
+        assert!(limits.reserve("third_app").is_some());
     }
 }
 

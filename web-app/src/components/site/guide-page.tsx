@@ -130,6 +130,12 @@ export function GuidePage({ slug }: { slug: string }) {
         <li>Run the issue command again for <code>example_app</code> and save its new output.</li>
         <li>The previous credential should now return <code>401</code>; the new one should return <code>200</code>.</li>
       </ol>
+
+      <h2>Next: manage memory and Redis</h2>
+      <p>
+        Learn how the gateway uses memory by default, checks Redis automatically, and falls back
+        when Redis is unavailable in the <Link href="/docs/memory-management">Memory management and Redis guide</Link>.
+      </p>
     </article>
   );
 }
