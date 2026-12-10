@@ -1,25 +1,34 @@
 # realtime-engine
-standalone headless websocket gateway service with support of socket.io It routes arbitrary JSON between trusted backend publishers and authenticated client connections.  It keeps connection state in memory or redis and does not store events or call application services.
+
+Standalone headless realtime gateway. The first implementation milestone provides HTTP bootstrap checks and app-scoped credential issuance. Realtime transport and event routing are described in `docs/` and will be implemented in later milestones.
 
 
-# ENVIRONMENT CONFIGURATION
-Variable	Default	Purpose
-GATEWAY_BIND	0.0.0.0:8080	HTTP listener address
-GATEWAY_NAMESPACES	required	Namespaces served by this instance
-GATEWAY_HEARTBEAT_INTERVAL_SECS	15	Server JSON heartbeat interval
-GATEWAY_CLIENT_TIMEOUT_SECS	30	Maximum time without a client pong
-GATEWAY_AUTH_TIMEOUT_SECS	5	Time for the first authentication message
-GATEWAY_SUBSCRIPTION_TIMEOUT_SECS	5	Time to set the initial subscription list
-GATEWAY_DRAIN_SECONDS	5	Graceful shutdown window
-GATEWAY_MAX_CONNECTIONS	10000	Maximum concurrent WebSocket connections
-GATEWAY_OUTBOUND_QUEUE	64	Per-connection queued event limit
-GATEWAY_MAX_CONTROL_BYTES	16384	Maximum WebSocket message and frame size
-GATEWAY_MAX_PUBLISH_BYTES	65536	Maximum encoded event body size
+## Run the HTTP service
+
+Set `GATEWAY_BIND` to change the listener. It defaults to `0.0.0.0:8080`.
+
+```sh
+make dev
+```
+
+The local endpoints are `http://127.0.0.1:8080/`, `http://127.0.0.1:8080/health`, and `http://127.0.0.1:8080/v1/apps/current`.
+
+## Issue an app credential
+
+```sh
+make issue_credential app_name=example_app
+```
+
+The command prints a credential once and stores its verification record in `keys/example_app.pem`. Run it again to rotate the app credential. Copy the printed value into the BFF environment.
 
 
-# BFF OR APP .env
+## BFF or app environment
 
-REALTIME_ENGINE_URL=0.0.0.0:8080
+REALTIME_ENGINE_URL=http://127.0.0.1:8080
 REALTIME_APP_ID=example_app
-REALTIME_ENGINE_HEALTH=0.0.0.0:8080
+REALTIME_ENGINE_HEALTH=http://127.0.0.1:8080/health
 REALTIME_CREDENTIAL_KEY=******
+
+## Postman check
+
+Check `GET /` and `GET /health` without credentials. For `GET /v1/apps/current`, send `X-Realtime-App-Id: example_app` and `Authorization: Bearer <REALTIME_CREDENTIAL_KEY>`. A valid pair returns the app ID. Missing, invalid, rotated, or mismatched credentials return `401`.
