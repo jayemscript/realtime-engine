@@ -1,4 +1,4 @@
-.PHONY: dev prod test demo publish
+.PHONY: dev prod test
 
 dev:
 	node examples/prepare-dev.mjs
