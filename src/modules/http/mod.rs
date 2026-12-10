@@ -1,6 +1,7 @@
 mod errors;
 mod handlers;
 mod publisher_auth;
+mod request_logging;
 mod state;
 
 use axum::{
@@ -27,15 +28,18 @@ pub async fn serve() -> Result<(), Box<dyn std::error::Error>> {
             ))
         })?;
 
+    let key_directory = PathBuf::from("keys");
     let app = Router::new()
         .route("/", get(handlers::root))
         .route("/health", get(handlers::health))
         .route("/v1/apps/current", get(handlers::current_app))
         .route("/v1/client-tokens", post(handlers::create_client_token))
+        .layer(axum::middleware::from_fn(request_logging::log_request))
         .with_state(state::AppState {
-            key_directory: PathBuf::from("keys"),
-            client_tokens,
+            key_directory: key_directory.clone(),
+            client_tokens: client_tokens.clone(),
         });
+    let app = crate::modules::socket_io::attach(app, client_tokens, key_directory);
 
     println!("realtime-engine listening on {address}");
     axum::serve(listener, app).await?;

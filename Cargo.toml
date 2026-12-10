@@ -2,7 +2,7 @@
 name="realtime-engine"
 version="0.1.0"
 edition = "2024"
-rust-version = "1.88"
+rust-version = "1.94"
 description = "A lightweight, namespace-aware WebSocket event gateway"
 license = "MIT"
 
@@ -12,6 +12,7 @@ path = "src/main.rs"
 
 [dependencies]
 axum = { version = "0.8", features = ["ws"] }
+socketioxide = { version = "0.19.1", features = ["extensions"] }
 base64 = "0.22"
 dotenvy = "0.15"
 getrandom = "0.3"

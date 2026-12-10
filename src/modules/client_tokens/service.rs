@@ -47,7 +47,6 @@ impl ClientTokenService {
         encode(&Header::new(Algorithm::HS256), &claims, &key).map_err(|_| ())
     }
 
-    #[allow(dead_code)] // Called by Feature 3's Socket.IO handshake.
     pub(crate) async fn verify(
         &self,
         token: String,
@@ -59,7 +58,6 @@ impl ClientTokenService {
             .map_err(|_| ())?
     }
 
-    #[allow(dead_code)] // Invoked on Tokio's blocking pool by verify.
     fn verify_sync(
         &self,
         token: &str,

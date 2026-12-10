@@ -9,6 +9,10 @@ const tokenRequest = `curl --request POST 'http://127.0.0.1:8080/v1/client-token
   --header 'x-api-key: <app-credential>' \\
   --data '{"subject":"postman-user"}'`;
 
+const tokenRequestBody = `{
+  "subject": "postman-user"
+}`;
+
 const successResponse = `HTTP/1.1 201 Created
 Cache-Control: no-store
 Content-Type: application/json
@@ -34,7 +38,7 @@ export function ClientTokenGuide() {
       <h1>Client token issuance</h1>
       <p>
         An authenticated backend can exchange its app credential for a short-lived client token.
-        Use the token when connecting a client in the planned Socket.IO feature.
+        Use the token to authenticate a client Socket.IO connection.
       </p>
 
       <h2>Prerequisite</h2>
@@ -49,6 +53,13 @@ export function ClientTokenGuide() {
         Choose cURL or Postman. The app ID and API key must belong to the same app.
       </p>
       <ApiRequestExample curl={tokenRequest} label="POST /v1/client-tokens" />
+      <h3>Postman request body</h3>
+      <p>
+        If you create the request manually, select <strong>Body</strong>, then <strong>raw</strong> and
+        <strong> JSON</strong>. Send this body with the request. The <code>subject</code> is the client
+        identity you want the token to represent.
+      </p>
+      <CodeBlock language="JSON request body">{tokenRequestBody}</CodeBlock>
 
       <h2>Successful response</h2>
       <p>
@@ -87,9 +98,7 @@ export function ClientTokenGuide() {
 
       <h2>Next step</h2>
       <p>
-        Client connection authentication is planned in the{" "}
-        <Link href="/docs/authenticated-socket-io">Authenticated Socket.IO guide</Link>, which
-        is currently marked Work in progress.
+        <Link href="/docs/authenticated-socket-io">Connect with Authenticated Socket.IO</Link>.
       </p>
     </article>
   );
